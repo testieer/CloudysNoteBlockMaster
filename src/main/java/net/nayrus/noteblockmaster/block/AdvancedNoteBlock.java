@@ -86,8 +86,16 @@ public class AdvancedNoteBlock extends Block
         SUBTICK_LENGTH = StartupConfig.SUBTICK_LENGTH.get();
         SUBTICKS = 100 / SUBTICK_LENGTH;
 
-        MIN_NOTE_VAL = readConfiguredNote(StartupConfig.LOWER_NOTE_LIMIT.get(), "minNote");
-        MAX_NOTE_VAL = readConfiguredNote(StartupConfig.HIGHER_NOTE_LIMIT.get(), "maxNote");
+        Object configuredMin = StartupConfig.LOWER_NOTE_LIMIT.get();
+        Object configuredMax = StartupConfig.HIGHER_NOTE_LIMIT.get();
+        NoteBlockMaster.LOGGER.info(
+                "[Note Block Master] Raw startup config: minNote={} ({}), maxNote={} ({})",
+                configuredMin, configuredMin.getClass().getSimpleName(),
+                configuredMax, configuredMax.getClass().getSimpleName()
+        );
+
+        MIN_NOTE_VAL = readConfiguredNote(configuredMin, "minNote");
+        MAX_NOTE_VAL = readConfiguredNote(configuredMax, "maxNote");
 
         if (MIN_NOTE_VAL > MAX_NOTE_VAL) {
             NoteBlockMaster.LOGGER.error(
