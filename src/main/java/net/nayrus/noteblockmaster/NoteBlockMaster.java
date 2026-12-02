@@ -38,6 +38,10 @@ public class NoteBlockMaster
 
     public NoteBlockMaster(IEventBus modEventBus, ModContainer modContainer)
     {
+        // STARTUP configs load immediately when registered, so subscribe before registerConfig().
+        modEventBus.addListener(AdvancedNoteBlock::onStartupConfigLoading);
+        modEventBus.addListener(AdvancedNoteBlock::onStartupConfigReloading);
+
         modContainer.registerConfig(ModConfig.Type.STARTUP, StartupConfig.START_UP);
         modContainer.registerConfig(ModConfig.Type.CLIENT, ClientConfig.CLIENT);
         modEventBus.addListener(PacketHandler::registerNetwork);
@@ -54,7 +58,6 @@ public class NoteBlockMaster
         NeoForge.EVENT_BUS.register(CommonEvents.class);
         SoundRegistry.SOUND_EVENTS.register(modEventBus);
 
-        modEventBus.addListener(AdvancedNoteBlock::loadPropertiesFromConfig);
         Registry.register(modEventBus);
         RECIPE_SERIALIZERS.register(modEventBus);
     }
