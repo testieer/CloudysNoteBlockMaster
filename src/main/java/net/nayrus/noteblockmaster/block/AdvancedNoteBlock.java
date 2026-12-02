@@ -30,6 +30,7 @@ import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.nayrus.noteblockmaster.event.AdvancedNoteBlockEvent;
 import net.nayrus.noteblockmaster.item.TunerItem;
+import net.nayrus.noteblockmaster.NoteBlockMaster;
 import net.nayrus.noteblockmaster.network.NetworkUtil;
 import net.nayrus.noteblockmaster.network.data.TunerData;
 import net.nayrus.noteblockmaster.render.ANBInfoRender;
@@ -39,7 +40,7 @@ import net.nayrus.noteblockmaster.setup.config.StartupConfig;
 import net.nayrus.noteblockmaster.sound.AdvancedInstrument;
 import net.nayrus.noteblockmaster.sound.SubTickScheduler;
 import net.nayrus.noteblockmaster.utils.Utils;
-import net.neoforged.neoforge.registries.NewRegistryEvent;
+import net.neoforged.fml.event.config.ModConfigEvent;
 
 import javax.annotation.Nullable;
 import java.awt.*;
@@ -69,15 +70,66 @@ public class AdvancedNoteBlock extends Block
         );
     }
 
-    public static void loadPropertiesFromConfig(@Nullable final NewRegistryEvent ignoredEvent){
+    public static void onStartupConfigLoading(ModConfigEvent.Loading event) {
+        if (event.getConfig().getSpec() == StartupConfig.START_UP) {
+            loadPropertiesFromConfig();
+        }
+    }
+
+    public static void onStartupConfigReloading(ModConfigEvent.Reloading event) {
+        if (event.getConfig().getSpec() == StartupConfig.START_UP) {
+            loadPropertiesFromConfig();
+        }
+    }
+
+    public static void loadPropertiesFromConfig() {
         SUBTICK_LENGTH = StartupConfig.SUBTICK_LENGTH.get();
         SUBTICKS = 100 / SUBTICK_LENGTH;
-        //SUBTICK = IntegerProperty.create("subtick",0, SUBTICKS - 1); Dynmaic Property Settings breaks on dedicated Servers
-        MIN_NOTE_VAL = StartupConfig.LOWER_NOTE_LIMIT.get() instanceof String ? noteStringAsInt((String) StartupConfig.LOWER_NOTE_LIMIT.get(), false) : (int) StartupConfig.LOWER_NOTE_LIMIT.get();
-        MAX_NOTE_VAL = StartupConfig.HIGHER_NOTE_LIMIT.get() instanceof String ? noteStringAsInt((String) StartupConfig.HIGHER_NOTE_LIMIT.get(), false) : (int) StartupConfig.HIGHER_NOTE_LIMIT.get();
-        //NOTE = IntegerProperty.create("note", MIN_NOTE_VAL, MAX_NOTE_VAL); We just have to load the maximum values everytime - we can keep the limtis
 
+        MIN_NOTE_VAL = readConfiguredNote(StartupConfig.LOWER_NOTE_LIMIT.get(), "minNote");
+        MAX_NOTE_VAL = readConfiguredNote(StartupConfig.HIGHER_NOTE_LIMIT.get(), "maxNote");
+
+        if (MIN_NOTE_VAL > MAX_NOTE_VAL) {
+            NoteBlockMaster.LOGGER.error(
+                    "[Note Block Master] Invalid note range: minNote {} is above maxNote {}. Falling back to A0-C8.",
+                    MIN_NOTE_VAL, MAX_NOTE_VAL
+            );
+            MIN_NOTE_VAL = 0;
+            MAX_NOTE_VAL = 87;
+        }
+
+        // This is the maximum slider index difference, not the number of keys.
+        // An inclusive range of 0..87 contains 88 keys and has 87 intervals.
         TOTAL_NOTES = MAX_NOTE_VAL - MIN_NOTE_VAL;
+
+        NoteBlockMaster.LOGGER.info(
+                "[Note Block Master] Loaded note range: {} (index {}) through {} (index {}) — {} keys",
+                Utils.NOTE_STRING[MIN_NOTE_VAL], MIN_NOTE_VAL,
+                Utils.NOTE_STRING[MAX_NOTE_VAL], MAX_NOTE_VAL,
+                TOTAL_NOTES + 1
+        );
+    }
+
+    private static int readConfiguredNote(Object configuredValue, String configKey) {
+        int value;
+        if (configuredValue instanceof String noteName) {
+            value = noteStringAsInt(noteName, false);
+        } else if (configuredValue instanceof Number number
+                && number.doubleValue() == number.intValue()) {
+            value = number.intValue();
+        } else {
+            throw new IllegalArgumentException(
+                    "[Note Block Master] " + configKey + " must be a note name or an integer from 0 to 87, got: "
+                            + configuredValue
+            );
+        }
+
+        if (!Utils.isIntInRange(value, 0, 87)) {
+            throw new IllegalArgumentException(
+                    "[Note Block Master] " + configKey + " is outside the A0-C8 range: " + value
+            );
+        }
+        return value;
     }
 
     public static void resetPropertiesToLoadedValues(){
