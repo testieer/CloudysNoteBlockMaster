@@ -26,7 +26,7 @@ public class StartupConfig
         try{
             int val;
             if(str instanceof String configStr) val = AdvancedNoteBlock.noteStringAsInt(configStr, false);
-            else if(str instanceof Integer intVal) val = intVal;
+            else if(str instanceof Number number && number.doubleValue() == number.intValue()) val = number.intValue();
             else return false;
 
             return Utils.isIntInRange(val, 0, 87);
