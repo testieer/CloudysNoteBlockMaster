@@ -357,6 +357,16 @@ public class AdvancedNoteBlock extends Block
         return state.getValue(NOTE);
     }
 
+    /**
+     * Maps the currently configured note range across one complete note-particle
+     * colour cycle. The lowest configured note starts at 0 and the highest at 1.
+     */
+    public static float getNoteParticleColor(int noteValue) {
+        int range = MAX_NOTE_VAL - MIN_NOTE_VAL;
+        if (range <= 0) return 0.0F;
+        return Mth.clamp((noteValue - MIN_NOTE_VAL) / (float) range, 0.0F, 1.0F);
+    }
+
     public BlockState setNoteValue(BlockState state, int value){
         value %= Utils.NOTE_STRING.length;
         return state.setValue(NOTE, value);
