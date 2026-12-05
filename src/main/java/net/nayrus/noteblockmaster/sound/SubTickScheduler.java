@@ -33,7 +33,7 @@ public class SubTickScheduler {
         executor.schedule(() -> {
             int i = AdvancedNoteBlock.getNoteValue(state);
             level.addParticle(
-                    ParticleTypes.NOTE, (double) pos.getX() + 0.5, (double) pos.getY() + 1.2, (double) pos.getZ() + 0.5, AdvancedNoteBlock.getNoteParticleColor(i), 0.0, 0.0
+                    ParticleTypes.NOTE, (double) pos.getX() + 0.5, (double) pos.getY() + 1.2, (double) pos.getZ() + 0.5, (i - 2f) / 29, 0.0, 0.0
             );
             if(instrument == AdvancedInstrument.HARP){
                 PianoSampleBank.Selection piano = PianoSampleBank.select(i);
