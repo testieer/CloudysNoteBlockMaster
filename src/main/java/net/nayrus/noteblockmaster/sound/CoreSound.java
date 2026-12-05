@@ -37,7 +37,7 @@ public class CoreSound extends SimpleSoundInstance{
 
     public void addNoteParticle(){
         if(!(Minecraft.getInstance().levelRenderer instanceof IInternalParticleAccessor levelRender)) return;
-        this.particle = levelRender.nbm$addInternalParticle(new SustainedNoteOptions((int) (this.sustain * (1/getPitch()))), false, this.getX(), this.getY() + 0.7, this.getZ(), (this.noteVal - 2) / 29.0F, 0.0, 0.0);
+        this.particle = levelRender.nbm$addInternalParticle(new SustainedNoteOptions((int) (this.sustain * (1/getPitch()))), false, this.getX(), this.getY() + 0.7, this.getZ(), AdvancedNoteBlock.getNoteParticleColor(this.noteVal), 0.0, 0.0);
     }
 
     public BlockPos getImmutablePos() {
