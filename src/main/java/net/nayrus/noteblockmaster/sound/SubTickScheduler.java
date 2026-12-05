@@ -5,6 +5,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.Level;
@@ -29,34 +30,79 @@ public class SubTickScheduler {
     public static final long RELEASE_STEP_MS = 25L;
     public static final RandomSource RANDOM = RandomSource.create();
 
+    private static final double BLOCK_EVENT_PARTICLE_RANGE = 64.0D;
+    private static final double LONG_DISTANCE_PARTICLE_RANGE = 512.0D;
+
     public static void delayedNoteBlockEvent(BlockState state, Level level, BlockPos pos, AdvancedInstrument instrument, float volume){
         executor.schedule(() -> {
-            int i = AdvancedNoteBlock.getNoteValue(state);
-            level.addParticle(
-                    ParticleTypes.NOTE, (double) pos.getX() + 0.5, (double) pos.getY() + 1.2, (double) pos.getZ() + 0.5, (i - 2f) / 29, 0.0, 0.0
-            );
-            if(instrument == AdvancedInstrument.HARP){
-                PianoSampleBank.Selection piano = PianoSampleBank.select(i);
-                level.playSound(
-                        null,
-                        pos,
-                        piano.sound(),
-                        SoundSource.RECORDS,
-                        volume,
-                        piano.pitch()
-                );
-            }
-            else {
-                level.playSound(
-                        null,
-                        pos,
-                        instrument.getSoundEvent().value(),
-                        SoundSource.RECORDS,
-                        volume,
-                        AdvancedNoteBlock.getPitchFromNote(i)
-                );
+            Runnable playNote = () -> {
+                int i = AdvancedNoteBlock.getNoteValue(state);
+                double x = pos.getX() + 0.5D;
+                double y = pos.getY() + 1.2D;
+                double z = pos.getZ() + 0.5D;
+                float noteColor = (i - 2.0F) / 29.0F;
+
+                if(level instanceof ServerLevel serverLevel) {
+                    // Server block events already deliver the normal note particle to players
+                    // within 64 blocks. Send only to more distant players to avoid duplicates.
+                    sendLongDistanceNoteParticle(serverLevel, x, y, z, noteColor);
+                } else {
+                    // The nearby client receives the regular block event and spawns its particle locally.
+                    level.addParticle(ParticleTypes.NOTE, x, y, z, noteColor, 0.0D, 0.0D);
+                }
+
+                if(instrument == AdvancedInstrument.HARP){
+                    PianoSampleBank.Selection piano = PianoSampleBank.select(i);
+                    level.playSound(
+                            null,
+                            pos,
+                            piano.sound(),
+                            SoundSource.RECORDS,
+                            volume,
+                            piano.pitch()
+                    );
+                }
+                else {
+                    level.playSound(
+                            null,
+                            pos,
+                            instrument.getSoundEvent().value(),
+                            SoundSource.RECORDS,
+                            volume,
+                            AdvancedNoteBlock.getPitchFromNote(i)
+                    );
+                }
+            };
+
+            // Level and sound operations must run on their owning game thread.
+            if(level instanceof ServerLevel serverLevel) {
+                serverLevel.getServer().execute(playNote);
+            } else {
+                Minecraft.getInstance().execute(playNote);
             }
         }, (long) state.getValue(AdvancedNoteBlock.SUBTICK) * AdvancedNoteBlock.SUBTICK_LENGTH, TimeUnit.MILLISECONDS);
+    }
+
+    private static void sendLongDistanceNoteParticle(ServerLevel level, double x, double y, double z, float noteColor) {
+        double localRangeSquared = BLOCK_EVENT_PARTICLE_RANGE * BLOCK_EVENT_PARTICLE_RANGE;
+        double maxRangeSquared = LONG_DISTANCE_PARTICLE_RANGE * LONG_DISTANCE_PARTICLE_RANGE;
+
+        for(ServerPlayer player : level.players()) {
+            double distanceSquared = player.distanceToSqr(x, y, z);
+            if(distanceSquared <= localRangeSquared || distanceSquared > maxRangeSquared) continue;
+
+            // longDistance=true uses Minecraft's extended 512-block particle packet range.
+            // count=0 spawns one particle; xOffset carries the note particle's color value.
+            level.sendParticles(
+                    player,
+                    ParticleTypes.NOTE,
+                    true,
+                    x, y, z,
+                    0,
+                    noteColor, 0.0D, 0.0D,
+                    1.0D
+            );
+        }
     }
 
     public static void delayedCoredNoteBlockEvent(BlockState anb, BlockState core, Level level, BlockPos pos, AdvancedInstrument instrument){
